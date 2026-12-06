@@ -91,36 +91,32 @@ spikesort({'/path/a.nev','/path/b.nev'})
 | 3 | `readOnly` | `false` | Load/inspect without interactive write workflow |
 | 4 | `readOnlyChannel` | `true` | Channel selection for read-only modes (logical or row vector) |
 | 5 | `writeOnly` | `false` | Write mode using a matching `tempsort_*` for the NEV set. Requires **exactly one** matching temporary sort; if multiple match, write cancels (`writeOnlyValid` stays false). |
-| 6 | `readOnlyWithNasnet` | `false` | Batch NASNet sort on channels |
-| 7 | `readOnlyWithMoG` | `false` | Batch MoG (+ NASNet) sort |
-| 8 | `gamma` | `0.2` | NASNet threshold |
-| 9 | `net` | `'UberNet_N50_L1_'` | Network name prefix |
-| 10 | `sortCode` | `[255 0]` | Sort-code mapping for NASNet |
+| 6 | `readOnlyWithNasnet` | `false` | Intended: batch NASNet sort — **currently broken** (see below) |
+| 7 | `readOnlyWithMoG` | `false` | Intended: batch MoG (+ NASNet) sort — **currently broken** (see below) |
+| 8 | `gamma` | `0.2` | NASNet threshold (for batch modes) |
+| 9 | `net` | `'UberNet_N50_L1_'` | Network name prefix (for batch modes) |
+| 10 | `sortCode` | `[255 0]` | Sort-code mapping for NASNet (for batch modes) |
 
 `doTimer` is **unsupported / omit**: its `addOptional` registration is commented out; there is no slot for it (timer loading is hard-disabled internally).
 
-`spikesort command line example.txt` shows name-value style calls that do **not** match this parser — prefer the positional examples below.
+**Known caveat — batch NASNet/MoG CLI modes:** The outer `spikesort` parser can accept positional flags for slots 6–10, but the nested local function `ReadOnlyData` (in `spikesort.m`, not a separate submodule file) also uses `addOptional` while its call sites pass **name-value** strings (`'readOnlyWithNasnet', …`, `'readOnlyWithMoG', …`). Those strings fail logical validation before sorting. Do **not** treat batch CLI modes as working until those internal calls (or `ReadOnlyData`'s parser) are fixed. Plain `readOnly` (slot 3) only calls `ReadOnlyData(filenames, readOnlyChannel)` and is unaffected. GUI MoG/NASNet actions in `spikesort_gui.m` are separate paths.
+
+`spikesort command line example.txt` shows name-value style calls that do **not** match the outer parser either — prefer the positional examples below for modes that actually work.
 
 ```matlab
-% doSparse=10000, noSort=true (slots 1–2)
+% GUI open: doSparse=10000, noSort=true (slots 1–2)
 spikesort({'path/file_0002.nev','path/file_0001.nev'}, 10000, true);
 
-% NASNet batch: fill preceding slots with defaults through readOnlyWithNasnet
+% Plain readOnly for channels 1:10 (slots 1–4) — works
 filepath = 'path/file.nev';
-spikesort(filepath, ...
-    false, ...              % doSparse
-    false, ...              % noSort
-    false, ...              % readOnly
-    1:10, ...               % readOnlyChannel
-    false, ...              % writeOnly
-    true, ...               % readOnlyWithNasnet
-    false, ...              % readOnlyWithMoG
-    0.2, ...                % gamma
-    'UberNet_N50_L1_', ...  % net
-    [255 0]);               % sortCode
+spikesort(filepath, false, false, true, 1:10);
+
+% readOnlyWithNasnet / readOnlyWithMoG: outer positional form would look like
+% the slot table above, but the internal ReadOnlyData call currently fails —
+% do not use these batch modes until fixed in spikesort.m.
 ```
 
-Batch auto-sort precedence noted in the CLI example file: **MoG → NASNet → readOnly**.
+Intended batch precedence in the CLI example file (aspirational while broken): **MoG → NASNet → readOnly**.
 
 ### Utilities
 
