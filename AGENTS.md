@@ -82,35 +82,45 @@ spikesort                              % file dialog
 spikesort({'/path/a.nev','/path/b.nev'})
 ```
 
-Useful name-value options (see `spikesort.m` `inputParser` and `spikesort command line example.txt`):
+`spikesort.m` registers trailing options with `inputParser.addOptional` (positional slots after `filenames`), **not** `addParameter` name-value pairs. Pass values in this order; omit trailing defaults as desired. Do not pass option name strings — they are treated as positional values and usually fail validation.
 
-| Option | Role |
-|--------|------|
-| `'noSort', true` | Keep input file order (affects raster panel) |
-| `'doSparse', true` or a positive count | Sparse waveform load. A numeric value sets the per-channel spike cap (e.g. `10000`). `true` uses the default cap of ~50,000 spikes per channel. |
-| `'doTimer'` | **Unsupported / omit.** `inputParser` registration is commented out in `spikesort.m`; passing it fails parsing. (Timer loading remains hard-disabled internally.) |
-| `'readOnly', true` | Load/inspect without interactive write workflow |
-| `'readOnlyWithNasnet', true` | Batch NASNet sort on channels |
-| `'readOnlyWithMoG', true` | Batch MoG (+ NASNet) sort |
-| `'writeOnly', true` | Write mode using a matching `tempsort_*` for the NEV set. Requires **exactly one** matching temporary sort; if multiple match, `spikesort.m` cancels the write (`writeOnlyValid` stays false). |
-| `'readOnlyChannel', ...` | Channel selection for read-only modes |
-| `'gamma', 0.2` | NASNet threshold |
-| `'net', 'UberNet_N50_L1_'` | Network name prefix |
-| `'sortCode', [255 0]` | Sort-code mapping for NASNet |
+| # | Slot | Default | Role |
+|---|------|---------|------|
+| 1 | `doSparse` | `false` | Sparse waveform load. Numeric value = per-channel spike cap (e.g. `10000`). `true` uses the default cap of ~50,000. |
+| 2 | `noSort` | `false` | Keep input file order (affects raster panel) |
+| 3 | `readOnly` | `false` | Load/inspect without interactive write workflow |
+| 4 | `readOnlyChannel` | `true` | Channel selection for read-only modes (logical or row vector) |
+| 5 | `writeOnly` | `false` | Write mode using a matching `tempsort_*` for the NEV set. Requires **exactly one** matching temporary sort; if multiple match, write cancels (`writeOnlyValid` stays false). |
+| 6 | `readOnlyWithNasnet` | `false` | Batch NASNet sort on channels |
+| 7 | `readOnlyWithMoG` | `false` | Batch MoG (+ NASNet) sort |
+| 8 | `gamma` | `0.2` | NASNet threshold |
+| 9 | `net` | `'UberNet_N50_L1_'` | Network name prefix |
+| 10 | `sortCode` | `[255 0]` | Sort-code mapping for NASNet |
 
-Example (from the CLI example file; prefer ASCII quotes in new code):
+`doTimer` is **unsupported / omit**: its `addOptional` registration is commented out; there is no slot for it (timer loading is hard-disabled internally).
+
+`spikesort command line example.txt` shows name-value style calls that do **not** match this parser — prefer the positional examples below.
 
 ```matlab
-spikesort({'path/file_0002.nev','path/file_0001.nev'}, ...
-    'noSort', true, 'doSparse', 10000);
+% doSparse=10000, noSort=true (slots 1–2)
+spikesort({'path/file_0002.nev','path/file_0001.nev'}, 10000, true);
 
-filepath = 'path/file.nev';  % define before calling
-spikesort(filepath, 'readOnlyWithNasnet', true, ...
-    'readOnlyChannel', 1:10, 'gamma', 0.2, ...
-    'net', 'UberNet_N50_L1_', 'sortCode', [255 0]);
+% NASNet batch: fill preceding slots with defaults through readOnlyWithNasnet
+filepath = 'path/file.nev';
+spikesort(filepath, ...
+    false, ...              % doSparse
+    false, ...              % noSort
+    false, ...              % readOnly
+    1:10, ...               % readOnlyChannel
+    false, ...              % writeOnly
+    true, ...               % readOnlyWithNasnet
+    false, ...              % readOnlyWithMoG
+    0.2, ...                % gamma
+    'UberNet_N50_L1_', ...  % net
+    [255 0]);               % sortCode
 ```
 
-Batch auto-sort precedence noted in the CLI example: **MoG → NASNet → readOnly**.
+Batch auto-sort precedence noted in the CLI example file: **MoG → NASNet → readOnly**.
 
 ### Utilities
 
@@ -152,7 +162,7 @@ Disk speed for the NEV file **and** the cache directory dominates performance. D
 ## Conventions
 
 - Match existing MATLAB style: function files named after the primary function, file headers with brief `%` usage comments.
-- Prefer extending `inputParser` options in `spikesort.m` over ad-hoc `varargin` parsing elsewhere.
+- Prefer extending `inputParser` options in `spikesort.m` over ad-hoc `varargin` parsing elsewhere. New options today must follow the existing `addOptional` positional order (or migrate the parser to `addParameter` in a dedicated change).
 - Keep platform MEX binaries in sync when changing `genSpikeMapColor.c` (or document that users must recompile).
 - Ignore MATLAB autosaves (`*.asv`) — already in `.gitignore`.
 - User docs: update `README.md` for file-list / usage changes; deep GUI tutorial lives in `README.pdf` (binary — edit only if you can regenerate it).
