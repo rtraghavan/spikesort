@@ -87,12 +87,12 @@ Useful name-value options (see `spikesort.m` `inputParser` and `spikesort comman
 | Option | Role |
 |--------|------|
 | `'noSort', true` | Keep input file order (affects raster panel) |
-| `'doSparse', true` or a positive count | Sparse waveform load (default spike cap ~5e4 when enabled via count) |
-| `'doTimer'` | Documented for background load; currently forced off in `spikesort.m` (`doTimer = false`) |
+| `'doSparse', true` or a positive count | Sparse waveform load. A numeric value sets the per-channel spike cap (e.g. `10000`). `true` uses the default cap of ~50,000 spikes per channel. |
+| `'doTimer'` | **Unsupported / omit.** `inputParser` registration is commented out in `spikesort.m`; passing it fails parsing. (Timer loading remains hard-disabled internally.) |
 | `'readOnly', true` | Load/inspect without interactive write workflow |
 | `'readOnlyWithNasnet', true` | Batch NASNet sort on channels |
 | `'readOnlyWithMoG', true` | Batch MoG (+ NASNet) sort |
-| `'writeOnly', true` | Write mode (GUI open / apply newest sorts — see CLI example) |
+| `'writeOnly', true` | Write mode using a matching `tempsort_*` for the NEV set. Requires **exactly one** matching temporary sort; if multiple match, `spikesort.m` cancels the write (`writeOnlyValid` stays false). |
 | `'readOnlyChannel', ...` | Channel selection for read-only modes |
 | `'gamma', 0.2` | NASNet threshold |
 | `'net', 'UberNet_N50_L1_'` | Network name prefix |
@@ -104,6 +104,7 @@ Example (from the CLI example file; prefer ASCII quotes in new code):
 spikesort({'path/file_0002.nev','path/file_0001.nev'}, ...
     'noSort', true, 'doSparse', 10000);
 
+filepath = 'path/file.nev';  % define before calling
 spikesort(filepath, 'readOnlyWithNasnet', true, ...
     'readOnlyChannel', 1:10, 'gamma', 0.2, ...
     'net', 'UberNet_N50_L1_', 'sortCode', [255 0]);
@@ -115,7 +116,7 @@ Batch auto-sort precedence noted in the CLI example: **MoG → NASNet → readOn
 
 - Convert / export: `plx2nev`, `plxSortFromNEV`, `waves2nev`
 - SNR: `justSNR`, `getSNR`
-- Cache hygiene: `cleanSpikesortCache`, `manageTempFiles`
+- Cache hygiene: `cleanSpikesortCache`, `manageTempFiles` — **dangerous if the cache dir is wrong.** First-run default can be the current working directory (often the repo root). Before cleaning, inspect `getpref('spikesort','cacheDirectory')` and prefer a dedicated empty/cache-only directory: confirmed cleanup deletes **every non-directory file** in that path (not only `tempsort*` / `savedSort*`).
 
 ### MEX rebuild
 
@@ -184,8 +185,14 @@ There is no `CONTRIBUTING.md`, `CLAUDE.md`, or automated test harness. For behav
 
 When changing sorter or I/O code:
 
-1. `git submodule status` shows `nasnet` (and nested `nevutils`) checked out — not empty.  
-2. In MATLAB from repo root: `which spikesort`, `which nasnet`, `which mogSorter`.  
+1. `git submodule status --recursive` shows `nasnet` and nested `nevutils` checked out. A leading `-` means uninitialized/empty.  
+2. In MATLAB from repo root, put the tree on the path first, then check entry points:
+   ```matlab
+   addpath(genpath(pwd));  % or the absolute repo root
+   which spikesort
+   which nasnet
+   which mogSorter
+   ```
 3. Open GUI on a **backup** NEV; load one channel; confirm waveform display (MEX path).  
 4. If touching write path: confirm sort codes change only on intended packets, then restore from backup.  
 5. If touching MEX C: recompile and smoke-test waveform image rendering on this OS/arch.
